@@ -52,7 +52,7 @@ npm run build
 
 ```bash
 GROQ_API_KEY="..."   # free key from https://console.groq.com
-# GROQ_MODEL="llama-3.3-70b-versatile"  # the default
+# GROQ_MODEL="qwen/qwen3.8-27b"  # the default
 ```
 
 Without the key the app runs in demo mode. Live answers are verified with mocked API calls in the tests, not against the real Groq API (no key in the repo).
