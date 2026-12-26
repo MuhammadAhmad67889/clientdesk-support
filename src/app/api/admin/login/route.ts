@@ -12,8 +12,11 @@ import {
   crossOriginGuard,
   verifyAdminPassword,
 } from "@/lib/admin-auth";
+import { clientKey, rateLimited } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
+  const limited = rateLimited(`login:${clientKey(request)}`, 10, 600_000);
+  if (limited) return limited;
   const badOrigin = crossOriginGuard(request);
   if (badOrigin) return badOrigin;
 

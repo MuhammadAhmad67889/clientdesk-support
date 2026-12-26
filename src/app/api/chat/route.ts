@@ -14,6 +14,7 @@
 // after reopening the chat.
 
 import { answerQuestion } from "@/lib/llm";
+import { clientKey, rateLimited } from "@/lib/rate-limit";
 import {
   addMessage,
   createConversation,
@@ -21,6 +22,8 @@ import {
 } from "@/lib/conversations";
 
 export async function POST(request: Request) {
+  const limited = rateLimited(`chat:${clientKey(request)}`, 30, 60_000);
+  if (limited) return limited;
   let body: unknown;
   try {
     body = await request.json();
@@ -43,6 +46,12 @@ export async function POST(request: Request) {
     );
   }
 
+  if (input.question.length > 2000) {
+    return Response.json(
+      { error: "Question is too long. Keep it under 2000 characters." },
+      { status: 400 },
+    );
+  }
   const question = input.question;
   const answer = await answerQuestion(question);
 

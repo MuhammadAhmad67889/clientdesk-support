@@ -7,8 +7,11 @@
 // question is marked escalated (see conversations.ts).
 
 import { createTicket } from "@/lib/conversations";
+import { clientKey, rateLimited } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
+  const limited = rateLimited(`tickets:${clientKey(request)}`, 10, 60_000);
+  if (limited) return limited;
   let body: unknown;
   try {
     body = await request.json();
