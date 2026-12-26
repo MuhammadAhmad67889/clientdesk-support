@@ -2,9 +2,15 @@
 // the result. Runs in demo mode (deterministic), so a run is
 // reproducible. Returns { total, passed, failed, results }.
 
+import { adminGuard } from "@/lib/admin-auth";
 import { runEvalScenarios } from "@/lib/evals";
 
-export async function POST() {
+// Admin-only: a run writes to the database, so visitors must not be
+// able to start one.
+export async function POST(request: Request) {
+  const rejected = adminGuard(request);
+  if (rejected) return rejected;
+
   try {
     return Response.json(await runEvalScenarios());
   } catch (error) {

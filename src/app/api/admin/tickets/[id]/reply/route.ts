@@ -5,12 +5,16 @@
 // so the user sees it when they reopen the chat, and the ticket moves
 // to "pending" (waiting on the user).
 
+import { adminGuard } from "@/lib/admin-auth";
 import { addHumanReply } from "@/lib/conversations";
 
 export async function POST(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const rejected = adminGuard(request);
+  if (rejected) return rejected;
+
   const { id } = await params;
 
   let body: unknown;

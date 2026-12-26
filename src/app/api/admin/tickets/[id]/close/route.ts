@@ -2,12 +2,16 @@
 //
 // No body needed. Sets the status to "resolved" and records when.
 
+import { adminGuard } from "@/lib/admin-auth";
 import { resolveTicket } from "@/lib/conversations";
 
 export async function POST(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
+  const rejected = adminGuard(request);
+  if (rejected) return rejected;
+
   const { id } = await params;
 
   try {

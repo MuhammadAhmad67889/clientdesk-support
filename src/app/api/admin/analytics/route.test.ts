@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/db", () => ({
   prisma: {
@@ -17,6 +17,24 @@ vi.mock("@/lib/db", () => ({
 
 import { prisma } from "@/lib/db";
 import { GET } from "./route";
+import {
+  ADMIN_SESSION_COOKIE,
+  createAdminSessionToken,
+  hashAdminPassword,
+} from "@/lib/admin-auth";
+
+// These routes need an admin session now, so the tests sign in the
+// same way the login route does: hash in the environment, signed
+// cookie on the request.
+function adminHeaders() {
+  vi.stubEnv("ADMIN_PASSWORD_HASH", hashAdminPassword("a-long-test-password"));
+  return { cookie: `${ADMIN_SESSION_COOKIE}=${createAdminSessionToken()}` };
+}
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 
 describe("GET /api/admin/analytics", () => {
   it("returns the computed summary", async () => {
@@ -43,7 +61,11 @@ describe("GET /api/admin/analytics", () => {
     ]);
     vi.mocked(prisma.ticket.findMany).mockResolvedValue([]);
 
-    const response = await GET();
+    const response = await GET(
+      new Request("http://localhost/api/admin/analytics", {
+        headers: adminHeaders(),
+      }),
+    );
     expect(response.status).toBe(200);
 
     const data = (await response.json()) as {
@@ -56,12 +78,23 @@ describe("GET /api/admin/analytics", () => {
     expect(data.answerRate).toBe(100);
   });
 
+  it("rejects a signed-out request", async () => {
+    const response = await GET(
+      new Request("http://localhost/api/admin/analytics"),
+    );
+    expect(response.status).toBe(401);
+  });
+
   it("returns 503 when the database is unreachable", async () => {
     vi.mocked(prisma.conversation.count).mockRejectedValue(
       new Error("database down"),
     );
 
-    const response = await GET();
+    const response = await GET(
+      new Request("http://localhost/api/admin/analytics", {
+        headers: adminHeaders(),
+      }),
+    );
     expect(response.status).toBe(503);
   });
 });

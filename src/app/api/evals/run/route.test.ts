@@ -1,4 +1,4 @@
-import { describe, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 vi.mock("@/lib/db", () => ({
   prisma: {
@@ -18,6 +18,24 @@ vi.mock("@/lib/db", () => ({
 import { prisma } from "@/lib/db";
 import { evalScenarios } from "@/lib/evals";
 import { POST } from "./route";
+import {
+  ADMIN_SESSION_COOKIE,
+  createAdminSessionToken,
+  hashAdminPassword,
+} from "@/lib/admin-auth";
+
+// These routes need an admin session now, so the tests sign in the
+// same way the login route does: hash in the environment, signed
+// cookie on the request.
+function adminHeaders() {
+  vi.stubEnv("ADMIN_PASSWORD_HASH", hashAdminPassword("a-long-test-password"));
+  return { cookie: `${ADMIN_SESSION_COOKIE}=${createAdminSessionToken()}` };
+}
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+});
+
 
 describe("POST /api/evals/run", () => {
   it("runs all scenarios and reports the score", async () => {
@@ -37,7 +55,12 @@ describe("POST /api/evals/run", () => {
       createdAt: new Date(),
     });
 
-    const response = await POST();
+    const response = await POST(
+      new Request("http://localhost/api/evals/run", {
+        method: "POST",
+        headers: adminHeaders(),
+      }),
+    );
     expect(response.status).toBe(200);
 
     const data = (await response.json()) as {
@@ -50,5 +73,12 @@ describe("POST /api/evals/run", () => {
     expect(data.passed).toBe(9);
     expect(data.failed).toBe(0);
     expect(data.results).toHaveLength(9);
+  });
+
+  it("rejects a signed-out request", async () => {
+    const response = await POST(
+      new Request("http://localhost/api/evals/run", { method: "POST" }),
+    );
+    expect(response.status).toBe(401);
   });
 });

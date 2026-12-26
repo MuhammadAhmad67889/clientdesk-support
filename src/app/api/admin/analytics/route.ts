@@ -2,9 +2,13 @@
 // how many questions, how many answered, top questions, and the ones
 // the agent could not answer (those are the gaps in the help pages).
 
+import { adminGuard } from "@/lib/admin-auth";
 import { getAnalytics } from "@/lib/analytics";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const rejected = adminGuard(request);
+  if (rejected) return rejected;
+
   try {
     return Response.json(await getAnalytics());
   } catch (error) {
